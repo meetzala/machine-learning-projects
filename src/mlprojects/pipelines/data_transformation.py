@@ -1,4 +1,5 @@
 """DVC stage: data transformation."""
+
 import logging
 
 from mlprojects.components.data_transformation import DataTransformation

@@ -1,4 +1,5 @@
 """DVC stage: data validation."""
+
 import json
 import logging
 import os

@@ -1,9 +1,8 @@
 import logging
-import sys
 import os
-from pathlib import Path
-from typing import Any, Optional
-
+import sys
+from datetime import UTC
+from typing import Any
 
 # Default log format
 DEFAULT_FORMAT = "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
@@ -12,9 +11,9 @@ DETAILED_FORMAT = "%(asctime)s - %(name)s - %(levelname)s - [%(filename)s:%(line
 
 def setup_logging(
     log_level: str = "INFO",
-    log_file: Optional[str] = None,
+    log_file: str | None = None,
     detailed: bool = False,
-    json_format: bool = False
+    json_format: bool = False,
 ) -> logging.Logger:
     """
     Configure application-wide logging.
@@ -76,13 +75,13 @@ class JsonFormatter(logging.Formatter):
         from datetime import datetime
 
         log_obj = {
-            "timestamp": datetime.utcnow().isoformat() + "Z",
+            "timestamp": datetime.now(tz=UTC).isoformat() + "Z",
             "level": record.levelname,
             "logger": record.name,
             "message": record.getMessage(),
             "module": record.module,
             "function": record.funcName,
-            "line": record.lineno
+            "line": record.lineno,
         }
 
         # Add extra fields
@@ -114,7 +113,13 @@ setup_logging(log_level=os.getenv("LOG_LEVEL", "INFO"))
 
 
 # Convenience functions for structured logging
-def log_metric(logger: logging.Logger, metric_name: str, value: float, step: int = None, **tags):
+def log_metric(
+    logger: logging.Logger,
+    metric_name: str,
+    value: float,
+    step: int | None = None,
+    **tags,
+):
     """Log a metric with optional step and tags."""
     extra = {"metric": metric_name, "value": value}
     if step is not None:
@@ -130,7 +135,9 @@ def log_param(logger: logging.Logger, param_name: str, value: Any, **tags):
     logger.info(f"Param: {param_name}={value}", extra={"extra": extra})
 
 
-def log_artifact(logger: logging.Logger, artifact_path: str, artifact_type: str = "file", **tags):
+def log_artifact(
+    logger: logging.Logger, artifact_path: str, artifact_type: str = "file", **tags
+):
     """Log an artifact reference."""
     extra = {"artifact_path": artifact_path, "artifact_type": artifact_type}
     extra.update(tags)
@@ -141,7 +148,9 @@ def log_artifact(logger: logging.Logger, artifact_path: str, artifact_type: str 
 class TimedOperation:
     """Context manager for timing and logging operations."""
 
-    def __init__(self, logger: logging.Logger, operation_name: str, level: int = logging.INFO):
+    def __init__(
+        self, logger: logging.Logger, operation_name: str, level: int = logging.INFO
+    ):
         self.logger = logger
         self.operation_name = operation_name
         self.level = level
@@ -149,17 +158,23 @@ class TimedOperation:
 
     def __enter__(self):
         import time
+
         self.start_time = time.time()
         self.logger.log(self.level, f"Starting: {self.operation_name}")
         return self
 
     def __exit__(self, exc_type, exc_val, exc_tb):
         import time
+
         elapsed = time.time() - self.start_time
         if exc_type is None:
-            self.logger.log(self.level, f"Completed: {self.operation_name} (took {elapsed:.2f}s)")
+            self.logger.log(
+                self.level, f"Completed: {self.operation_name} (took {elapsed:.2f}s)"
+            )
         else:
-            self.logger.error(f"Failed: {self.operation_name} after {elapsed:.2f}s - {exc_val}")
+            self.logger.error(
+                f"Failed: {self.operation_name} after {elapsed:.2f}s - {exc_val}"
+            )
         return False
 
 

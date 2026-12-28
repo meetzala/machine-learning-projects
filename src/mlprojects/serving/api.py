@@ -1,29 +1,34 @@
-﻿import os
-import sys
-import json
-import time
+﻿import json
 import logging
+import os
+import sys
+import time
 from contextlib import asynccontextmanager
-from typing import List, Dict, Any, Optional
+from typing import Any
 
-import numpy as np
-import pandas as pd
 import joblib
+import numpy as np
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field, validator
-from prometheus_client import Counter, Histogram, Gauge, generate_latest, CONTENT_TYPE_LATEST, REGISTRY
+from prometheus_client import (
+    CONTENT_TYPE_LATEST,
+    REGISTRY,
+    Counter,
+    Gauge,
+    Histogram,
+    generate_latest,
+)
 from prometheus_fastapi_instrumentator import Instrumentator
+from pydantic import BaseModel, Field, validator
 
 # Add project root to path
 sys.path.append(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 
-from mlprojects.utils import load_object
-from mlprojects.exception import CustomException
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
 
 # Prometheus Metrics - only create if not already registered
 def create_metric(metric_class, name, *args, **kwargs):
@@ -34,46 +39,45 @@ def create_metric(metric_class, name, *args, **kwargs):
         if "Duplicated timeseries" in str(e):
             # Metric already exists, get it from registry
             for collector in REGISTRY._collector_to_names:
-                if hasattr(collector, '_metrics'):
+                if hasattr(collector, "_metrics"):
                     for metric_name, metric in collector._metrics.items():
                         if metric_name == name:
                             return metric
         raise
 
+
 REQUEST_COUNT = create_metric(
     Counter,
     "http_requests_total",
     "Total HTTP requests",
-    ["method", "endpoint", "status"]
+    ["method", "endpoint", "status"],
 )
 REQUEST_LATENCY = create_metric(
     Histogram,
     "http_request_duration_seconds",
     "HTTP request latency in seconds",
-    ["method", "endpoint"]
+    ["method", "endpoint"],
 )
 PREDICTION_COUNT = create_metric(
     Counter,
     "predictions_total",
     "Total predictions made",
-    ["model_version", "prediction"]
+    ["model_version", "prediction"],
 )
 PREDICTION_LATENCY = create_metric(
     Histogram,
     "prediction_duration_seconds",
     "Model prediction latency in seconds",
-    ["model_version"]
+    ["model_version"],
 )
 MODEL_LOAD_STATUS = create_metric(
     Gauge,
     "model_load_status",
     "Model load status (1=loaded, 0=failed)",
-    ["model_version"]
+    ["model_version"],
 )
 ACTIVE_MODEL_VERSION = create_metric(
-    Gauge,
-    "active_model_version",
-    "Currently active model version"
+    Gauge, "active_model_version", "Currently active model version"
 )
 
 
@@ -122,7 +126,7 @@ class ModelManager:
             MODEL_LOAD_STATUS.labels(model_version="error").set(0)
             return False
 
-    def predict(self, features: np.ndarray) -> Dict[str, Any]:
+    def predict(self, features: np.ndarray) -> dict[str, Any]:
         """Make predictions with timing and metrics."""
         start_time = time.time()
 
@@ -145,28 +149,27 @@ class ModelManager:
             PREDICTION_LATENCY.labels(model_version=self.model_version).observe(latency)
             for pred in predictions:
                 PREDICTION_COUNT.labels(
-                    model_version=self.model_version,
-                    prediction=str(pred)
+                    model_version=self.model_version, prediction=str(pred)
                 ).inc()
 
             return {
                 "predictions": predictions.tolist(),
                 "probabilities": probabilities,
                 "model_version": self.model_version,
-                "latency_ms": round(latency * 1000, 2)
+                "latency_ms": round(latency * 1000, 2),
             }
 
         except Exception as e:
             logger.error(f"Prediction failed: {e}")
             raise
 
-    def health_check(self) -> Dict[str, Any]:
+    def health_check(self) -> dict[str, Any]:
         """Health check endpoint data."""
         return {
             "status": "healthy" if self.model is not None else "unhealthy",
             "model_version": self.model_version,
             "model_loaded": self.model is not None,
-            "metadata": self.metadata
+            "metadata": self.metadata,
         }
 
 
@@ -187,7 +190,7 @@ app = FastAPI(
     title="ML Project Model Serving API",
     description="Production-ready model serving with monitoring",
     version="1.0.0",
-    lifespan=lifespan
+    lifespan=lifespan,
 )
 
 # CORS
@@ -214,7 +217,7 @@ instrumentator.instrument(app).expose(app, endpoint="/metrics", include_in_schem
 
 # Request/Response Models
 class PredictionRequest(BaseModel):
-    features: List[List[float]] = Field(..., description="List of feature vectors")
+    features: list[list[float]] = Field(..., description="List of feature vectors")
 
     @validator("features")
     def validate_features(cls, v):
@@ -226,8 +229,8 @@ class PredictionRequest(BaseModel):
 
 
 class PredictionResponse(BaseModel):
-    predictions: List[Any]
-    probabilities: Optional[List[List[float]]] = None
+    predictions: list[Any]
+    probabilities: list[list[float]] | None = None
     model_version: str
     latency_ms: float
 
@@ -236,7 +239,7 @@ class HealthResponse(BaseModel):
     status: str
     model_version: str
     model_loaded: bool
-    metadata: Dict[str, Any]
+    metadata: dict[str, Any]
 
 
 # Middleware for request metrics
@@ -247,14 +250,11 @@ async def metrics_middleware(request: Request, call_next):
     latency = time.time() - start_time
 
     REQUEST_COUNT.labels(
-        method=request.method,
-        endpoint=request.url.path,
-        status=response.status_code
+        method=request.method, endpoint=request.url.path, status=response.status_code
     ).inc()
-    REQUEST_LATENCY.labels(
-        method=request.method,
-        endpoint=request.url.path
-    ).observe(latency)
+    REQUEST_LATENCY.labels(method=request.method, endpoint=request.url.path).observe(
+        latency
+    )
 
     return response
 
@@ -289,7 +289,7 @@ async def predict(request: PredictionRequest):
 
 
 @app.post("/predict_single", response_model=PredictionResponse, tags=["Inference"])
-async def predict_single(features: List[float]):
+async def predict_single(features: list[float]):
     """Convenience endpoint for single prediction."""
     return await predict(PredictionRequest(features=[features]))
 
@@ -299,9 +299,15 @@ async def model_info():
     """Get detailed model information."""
     return {
         "model_version": model_manager.model_version,
-        "model_type": type(model_manager.model).__name__ if model_manager.model else None,
+        "model_type": (
+            type(model_manager.model).__name__ if model_manager.model else None
+        ),
         "metadata": model_manager.metadata,
-        "features_expected": getattr(model_manager.preprocessor, "n_features_in_", None) if model_manager.preprocessor else None
+        "features_expected": (
+            getattr(model_manager.preprocessor, "n_features_in_", None)
+            if model_manager.preprocessor
+            else None
+        ),
     }
 
 
@@ -318,7 +324,7 @@ def main() -> None:
     uvicorn.run(
         app,
         host=os.getenv("API_HOST", "0.0.0.0"),
-        port=int(os.getenv("API_PORT", 8000)),
+        port=int(os.getenv("API_PORT", "8000")),
         reload=os.getenv("ENVIRONMENT") == "development",
     )
 

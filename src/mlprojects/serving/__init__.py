@@ -2,6 +2,6 @@
 Model serving API for ML Projects.
 """
 
-from .api import app, ModelManager
+from .api import ModelManager, app
 
-__all__ = ["app", "ModelManager"]
+__all__ = ["ModelManager", "app"]

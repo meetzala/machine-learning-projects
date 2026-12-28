@@ -1,0 +1,10 @@
+line-length = 88
+
+[lint]
+# Rules intentionally not enforced across this project:
+# BLE001 - bare `except Exception` is used deliberately to wrap errors in CustomException
+# LOG015 - project uses root logger via mlprojects.logger by design
+ignore = ["BLE001", "LOG015", "F811"]
+
+[lint.isort]
+known-first-party = ["mlprojects"]

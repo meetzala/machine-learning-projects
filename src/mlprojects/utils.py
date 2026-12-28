@@ -1,11 +1,12 @@
-import os
-import sys
-import yaml
 import json
-import pickle
 import logging
+import os
+import pickle
+import sys
 from pathlib import Path
-from typing import Any, Dict, List, Union
+from typing import Any
+
+import yaml
 
 from mlprojects.exception import CustomException
 
@@ -39,7 +40,7 @@ def read_yaml(filepath: str) -> ConfigBox:
         raise CustomException(e, sys)
 
 
-def write_yaml(filepath: str, data: Dict, replace: bool = False):
+def write_yaml(filepath: str, data: dict, replace: bool = False):
     """
     Write data to YAML file.
     """
@@ -84,7 +85,7 @@ def load_object(filepath: str) -> Any:
         raise CustomException(e, sys)
 
 
-def save_json(filepath: str, data: Dict, indent: int = 2):
+def save_json(filepath: str, data: dict, indent: int = 2):
     """
     Save data as JSON file.
     """
@@ -97,7 +98,7 @@ def save_json(filepath: str, data: Dict, indent: int = 2):
         raise CustomException(e, sys)
 
 
-def load_json(filepath: str) -> Dict:
+def load_json(filepath: str) -> dict:
     """
     Load data from JSON file.
     """
@@ -110,7 +111,7 @@ def load_json(filepath: str) -> Dict:
         raise CustomException(e, sys)
 
 
-def create_directories(dir_paths: List[Union[str, Path]], exist_ok: bool = True):
+def create_directories(dir_paths: list[str | Path], exist_ok: bool = True):
     """
     Create multiple directories.
     """
@@ -131,7 +132,7 @@ def get_file_size(filepath: str) -> str:
     return f"{size:.2f} TB"
 
 
-def get_model_size(model_path: str) -> Dict[str, Any]:
+def get_model_size(model_path: str) -> dict[str, Any]:
     """
     Get model file size and basic info.
     """
@@ -143,11 +144,11 @@ def get_model_size(model_path: str) -> Dict[str, Any]:
         "exists": True,
         "size_bytes": size_bytes,
         "size_human": get_file_size(model_path),
-        "path": model_path
+        "path": model_path,
     }
 
 
-def setup_logging(log_level: str = "INFO", log_file: str = None):
+def setup_logging(log_level: str = "INFO", log_file: str | None = None):
     """
     Configure application logging.
     """
@@ -161,7 +162,7 @@ def setup_logging(log_level: str = "INFO", log_file: str = None):
     logging.basicConfig(
         level=level,
         format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
-        handlers=handlers
+        handlers=handlers,
     )
 
 

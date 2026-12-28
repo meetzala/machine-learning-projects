@@ -1,22 +1,28 @@
-import os
-import sys
 import json
 import logging
-import pickle
-import numpy as np
-import pandas as pd
+import os
+import sys
 from dataclasses import dataclass
-from pathlib import Path
-from typing import Dict, Any, List, Optional
+from typing import Any
 
-from sklearn.metrics import (
-    accuracy_score, precision_score, recall_score, f1_score,
-    roc_auc_score, classification_report, confusion_matrix,
-    precision_recall_curve, roc_curve, auc
-)
 import matplotlib
+import numpy as np
+from sklearn.metrics import (
+    accuracy_score,
+    auc,
+    classification_report,
+    confusion_matrix,
+    f1_score,
+    precision_recall_curve,
+    precision_score,
+    recall_score,
+    roc_auc_score,
+    roc_curve,
+)
 
-matplotlib.use("Agg")  # headless backend: avoids tkinter/Tcl crashes in joblib worker processes
+matplotlib.use(
+    "Agg"
+)  # headless backend: avoids tkinter/Tcl crashes in joblib worker processes
 import matplotlib.pyplot as plt
 import seaborn as sns
 
@@ -27,7 +33,7 @@ from mlprojects.utils import load_object
 
 @dataclass
 class ModelEvaluationConfig:
-    metrics: List[str] = None
+    metrics: list[str] = None
     threshold_optimization: bool = True
     business_metric: str = "f1_score"
     report_path: str = os.path.join("artifacts", "evaluation_report.html")
@@ -40,17 +46,18 @@ class ModelEvaluation:
         self.config = config or ModelEvaluationConfig()
         if self.config.metrics is None:
             self.config.metrics = [
-                "accuracy", "precision", "recall", "f1_score", "roc_auc"
+                "accuracy",
+                "precision",
+                "recall",
+                "f1_score",
+                "roc_auc",
             ]
 
         os.makedirs(self.config.plots_dir, exist_ok=True)
 
     def initiate_model_evaluation(
-        self,
-        model_path: str,
-        test_array_path: str,
-        preprocessor_path: str
-    ) -> Dict[str, Any]:
+        self, model_path: str, test_array_path: str, preprocessor_path: str
+    ) -> dict[str, Any]:
         """
         Evaluate model on test set, generate metrics and visualizations.
         """
@@ -59,7 +66,7 @@ class ModelEvaluation:
 
             # Load model and preprocessor
             model = load_object(model_path)
-            preprocessor = load_object(preprocessor_path)
+            load_object(preprocessor_path)
             test_array = np.load(test_array_path)
 
             X_test = test_array[:, :-1]
@@ -79,12 +86,16 @@ class ModelEvaluation:
             if self.config.threshold_optimization and y_proba is not None:
                 optimal_threshold = self._optimize_threshold(y_test, y_proba)
                 y_pred_optimized = (y_proba >= optimal_threshold).astype(int)
-                optimized_metrics = self._calculate_metrics(y_test, y_pred_optimized, y_proba)
+                optimized_metrics = self._calculate_metrics(
+                    y_test, y_pred_optimized, y_proba
+                )
                 metrics["optimized"] = optimized_metrics
                 metrics["optimal_threshold"] = optimal_threshold
 
             # Generate plots
-            plot_paths = self._generate_plots(y_test, y_pred, y_proba, optimal_threshold)
+            plot_paths = self._generate_plots(
+                y_test, y_pred, y_proba, optimal_threshold
+            )
 
             # Compile results
             results = {
@@ -93,7 +104,7 @@ class ModelEvaluation:
                 "metrics": metrics,
                 "plots": plot_paths,
                 "test_samples": len(y_test),
-                "class_distribution": np.bincount(y_test).tolist()
+                "class_distribution": np.bincount(y_test).tolist(),
             }
 
             # Save metrics
@@ -111,18 +122,21 @@ class ModelEvaluation:
             raise CustomException(e, sys)
 
     def _calculate_metrics(
-        self,
-        y_true: np.ndarray,
-        y_pred: np.ndarray,
-        y_proba: np.ndarray = None
-    ) -> Dict[str, float]:
+        self, y_true: np.ndarray, y_pred: np.ndarray, y_proba: np.ndarray = None
+    ) -> dict[str, float]:
         """Calculate comprehensive evaluation metrics."""
         metrics = {}
 
         metrics["accuracy"] = float(accuracy_score(y_true, y_pred))
-        metrics["precision"] = float(precision_score(y_true, y_pred, average="weighted", zero_division=0))
-        metrics["recall"] = float(recall_score(y_true, y_pred, average="weighted", zero_division=0))
-        metrics["f1_score"] = float(f1_score(y_true, y_pred, average="weighted", zero_division=0))
+        metrics["precision"] = float(
+            precision_score(y_true, y_pred, average="weighted", zero_division=0)
+        )
+        metrics["recall"] = float(
+            recall_score(y_true, y_pred, average="weighted", zero_division=0)
+        )
+        metrics["f1_score"] = float(
+            f1_score(y_true, y_pred, average="weighted", zero_division=0)
+        )
 
         if y_proba is not None and len(np.unique(y_true)) == 2:
             metrics["roc_auc"] = float(roc_auc_score(y_true, y_proba))
@@ -133,24 +147,27 @@ class ModelEvaluation:
 
             # Log loss
             from sklearn.metrics import log_loss
+
             metrics["log_loss"] = float(log_loss(y_true, y_proba))
 
         # Per-class metrics
-        report = classification_report(y_true, y_pred, output_dict=True, zero_division=0)
+        report = classification_report(
+            y_true, y_pred, output_dict=True, zero_division=0
+        )
         metrics["per_class"] = report
 
         return metrics
 
-    def _optimize_threshold(
-        self,
-        y_true: np.ndarray,
-        y_proba: np.ndarray
-    ) -> float:
+    def _optimize_threshold(self, y_true: np.ndarray, y_proba: np.ndarray) -> float:
         """Find optimal threshold for business metric."""
-        precision_vals, recall_vals, thresholds = precision_recall_curve(y_true, y_proba)
+        precision_vals, recall_vals, thresholds = precision_recall_curve(
+            y_true, y_proba
+        )
 
         # F1 for each threshold
-        f1_scores = 2 * (precision_vals * recall_vals) / (precision_vals + recall_vals + 1e-10)
+        f1_scores = (
+            2 * (precision_vals * recall_vals) / (precision_vals + recall_vals + 1e-10)
+        )
 
         # Find threshold maximizing F1 (or business metric)
         if self.config.business_metric == "f1_score":
@@ -169,8 +186,8 @@ class ModelEvaluation:
         y_true: np.ndarray,
         y_pred: np.ndarray,
         y_proba: np.ndarray = None,
-        optimal_threshold: float = 0.5
-    ) -> Dict[str, str]:
+        optimal_threshold: float = 0.5,
+    ) -> dict[str, str]:
         """Generate evaluation plots."""
         plot_paths = {}
 
@@ -192,7 +209,9 @@ class ModelEvaluation:
 
             # 4. Threshold Analysis
             thresh_path = os.path.join(self.config.plots_dir, "threshold_analysis.png")
-            self._plot_threshold_analysis(y_true, y_proba, optimal_threshold, thresh_path)
+            self._plot_threshold_analysis(
+                y_true, y_proba, optimal_threshold, thresh_path
+            )
             plot_paths["threshold_analysis"] = thresh_path
 
         # 5. Prediction Distribution
@@ -205,9 +224,14 @@ class ModelEvaluation:
     def _plot_confusion_matrix(self, y_true, y_pred, save_path):
         cm = confusion_matrix(y_true, y_pred)
         plt.figure(figsize=(6, 5))
-        sns.heatmap(cm, annot=True, fmt="d", cmap="Blues",
-                    xticklabels=["Pred 0", "Pred 1"],
-                    yticklabels=["True 0", "True 1"])
+        sns.heatmap(
+            cm,
+            annot=True,
+            fmt="d",
+            cmap="Blues",
+            xticklabels=["Pred 0", "Pred 1"],
+            yticklabels=["True 0", "True 1"],
+        )
         plt.title("Confusion Matrix")
         plt.ylabel("Actual")
         plt.xlabel("Predicted")
@@ -260,8 +284,12 @@ class ModelEvaluation:
         plt.plot(thresholds, precisions, label="Precision")
         plt.plot(thresholds, recalls, label="Recall")
         plt.plot(thresholds, f1s, label="F1 Score")
-        plt.axvline(optimal_threshold, color="red", linestyle="--",
-                    label=f"Optimal ({optimal_threshold:.2f})")
+        plt.axvline(
+            optimal_threshold,
+            color="red",
+            linestyle="--",
+            label=f"Optimal ({optimal_threshold:.2f})",
+        )
         plt.xlabel("Threshold")
         plt.ylabel("Score")
         plt.title("Threshold Analysis")
@@ -272,7 +300,7 @@ class ModelEvaluation:
         plt.close()
 
     def _plot_prediction_distribution(self, y_pred, y_proba, save_path):
-        fig, axes = plt.subplots(1, 2 if y_proba is not None else 1, figsize=(10, 4))
+        _fig, axes = plt.subplots(1, 2 if y_proba is not None else 1, figsize=(10, 4))
 
         # Class distribution
         unique, counts = np.unique(y_pred, return_counts=True)
@@ -282,7 +310,9 @@ class ModelEvaluation:
         axes[0].set_title("Prediction Distribution")
 
         if y_proba is not None:
-            axes[1].hist(y_proba, bins=30, alpha=0.7, color="steelblue", edgecolor="black")
+            axes[1].hist(
+                y_proba, bins=30, alpha=0.7, color="steelblue", edgecolor="black"
+            )
             axes[1].set_xlabel("Predicted Probability (Class 1)")
             axes[1].set_ylabel("Frequency")
             axes[1].set_title("Probability Distribution")
@@ -291,7 +321,7 @@ class ModelEvaluation:
         plt.savefig(save_path, dpi=150)
         plt.close()
 
-    def _generate_html_report(self, results: Dict):
+    def _generate_html_report(self, results: dict):
         """Generate HTML evaluation report."""
         metrics = results["metrics"]
 
@@ -323,7 +353,14 @@ class ModelEvaluation:
     <div class="metric-grid">
 """
 
-        key_metrics = ["accuracy", "precision", "recall", "f1_score", "roc_auc", "pr_auc"]
+        key_metrics = [
+            "accuracy",
+            "precision",
+            "recall",
+            "f1_score",
+            "roc_auc",
+            "pr_auc",
+        ]
         for metric in key_metrics:
             if metric in metrics:
                 html += f"""
@@ -348,7 +385,9 @@ class ModelEvaluation:
 """
 
         for plot_name, plot_path in results.get("plots", {}).items():
-            rel_path = os.path.relpath(plot_path, os.path.dirname(self.config.report_path))
+            rel_path = os.path.relpath(
+                plot_path, os.path.dirname(self.config.report_path)
+            )
             html += f"""
     <div class="plot">
         <h3>{plot_name.replace('_', ' ').title()}</h3>

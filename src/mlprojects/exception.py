@@ -1,7 +1,6 @@
+import logging
 import sys
 import traceback
-import logging
-from typing import Optional
 
 
 class CustomException(Exception):
@@ -37,7 +36,7 @@ class CustomException(Exception):
 
         return (
             f"Error in {filename}:{line_number} in {function_name}()\n"
-            f"Exception: {type(self.error).__name__}: {str(self.error)}\n"
+            f"Exception: {type(self.error).__name__}: {self.error!s}\n"
             f"Traceback:\n{self.traceback_str}"
         )
 

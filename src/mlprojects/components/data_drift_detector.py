@@ -1,25 +1,29 @@
-import os
-import sys
 import json
 import logging
+import os
+import sys
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Tuple, Any
-from datetime import datetime
+from datetime import UTC, datetime
+from typing import Any
 
-import numpy as np
 import pandas as pd
 
 try:
     from evidently import ColumnMapping
-    from evidently.report import Report
-    from evidently.metric_preset import DataDriftPreset, DataQualityPreset, TargetDriftPreset
+    from evidently.metric_preset import (
+        DataDriftPreset,
+        DataQualityPreset,
+        TargetDriftPreset,
+    )
     from evidently.metrics import (
         ColumnDriftMetric,
+        ColumnQuantileMetric,
+        ColumnSummaryMetric,
         DatasetDriftMetric,
         DatasetMissingValuesMetric,
-        ColumnSummaryMetric,
-        ColumnQuantileMetric,
     )
+    from evidently.report import Report
+
     EVIDENTLY_AVAILABLE = True
 except Exception:  # evidently may be incompatible with newer Python/pydantic
     ColumnMapping = Report = None  # type: ignore[assignment]
@@ -28,9 +32,7 @@ except Exception:  # evidently may be incompatible with newer Python/pydantic
     ColumnSummaryMetric = ColumnQuantileMetric = None  # type: ignore[assignment]
     EVIDENTLY_AVAILABLE = False
 
-from mlprojects.exception import CustomException
 from mlprojects.logger import logging
-from mlprojects.utils import save_object, load_object
 
 
 @dataclass
@@ -59,29 +61,35 @@ class DataDriftDetector:
             self.config.reference_data_path,
             self.config.current_data_path,
             self.config.drift_report_path,
-            self.config.drift_metrics_path
+            self.config.drift_metrics_path,
         ]:
             os.makedirs(os.path.dirname(path), exist_ok=True)
 
-    def save_reference_data(self, data: pd.DataFrame, target_column: str = None) -> bool:
+    def save_reference_data(
+        self, data: pd.DataFrame, target_column: str | None = None
+    ) -> bool:
         """Save reference (training) data for future drift comparisons."""
         try:
             # Store target column info
             metadata = {
-                "saved_at": datetime.utcnow().isoformat(),
+                "saved_at": datetime.now(tz=UTC).isoformat(),
                 "shape": data.shape,
                 "columns": data.columns.tolist(),
                 "dtypes": {col: str(dtype) for col, dtype in data.dtypes.items()},
-                "target_column": target_column
+                "target_column": target_column,
             }
 
             # Save data and metadata
             data.to_parquet(self.config.reference_data_path, index=False)
-            metadata_path = self.config.reference_data_path.replace(".parquet", "_metadata.json")
+            metadata_path = self.config.reference_data_path.replace(
+                ".parquet", "_metadata.json"
+            )
             with open(metadata_path, "w") as f:
                 json.dump(metadata, f, indent=2)
 
-            logging.info(f"Reference data saved: {data.shape[0]} rows, {data.shape[1]} columns")
+            logging.info(
+                f"Reference data saved: {data.shape[0]} rows, {data.shape[1]} columns"
+            )
             return True
 
         except Exception as e:
@@ -98,7 +106,9 @@ class DataDriftDetector:
             logging.error(f"Failed to save current data: {e}")
             return False
 
-    def _load_data(self) -> Tuple[Optional[pd.DataFrame], Optional[pd.DataFrame], Optional[Dict]]:
+    def _load_data(
+        self,
+    ) -> tuple[pd.DataFrame | None, pd.DataFrame | None, dict | None]:
         """Load reference and current data with metadata."""
         try:
             if not os.path.exists(self.config.reference_data_path):
@@ -106,9 +116,15 @@ class DataDriftDetector:
                 return None, None, None
 
             reference_data = pd.read_parquet(self.config.reference_data_path)
-            current_data = pd.read_parquet(self.config.current_data_path) if os.path.exists(self.config.current_data_path) else None
+            current_data = (
+                pd.read_parquet(self.config.current_data_path)
+                if os.path.exists(self.config.current_data_path)
+                else None
+            )
 
-            metadata_path = self.config.reference_data_path.replace(".parquet", "_metadata.json")
+            metadata_path = self.config.reference_data_path.replace(
+                ".parquet", "_metadata.json"
+            )
             metadata = {}
             if os.path.exists(metadata_path):
                 with open(metadata_path, "r") as f:
@@ -120,7 +136,7 @@ class DataDriftDetector:
             logging.error(f"Failed to load data: {e}")
             return None, None, None
 
-    def _create_column_mapping(self, metadata: Dict) -> ColumnMapping:
+    def _create_column_mapping(self, metadata: dict) -> ColumnMapping:
         """Create Evidently column mapping from metadata."""
         target_column = metadata.get("target_column")
         numerical_features = []
@@ -141,10 +157,10 @@ class DataDriftDetector:
             numerical_features=numerical_features,
             categorical_features=categorical_features,
             datetime_features=[],
-            id_column=None
+            id_column=None,
         )
 
-    def detect_drift(self) -> Dict[str, Any]:
+    def detect_drift(self) -> dict[str, Any]:
         """
         Run drift detection and return results.
         Returns dict with drift status, metrics, and report paths.
@@ -161,11 +177,13 @@ class DataDriftDetector:
             if len(current_data) < self.config.min_samples:
                 return {
                     "status": "insufficient_data",
-                    "message": f"Need at least {self.config.min_samples} samples, got {len(current_data)}"
+                    "message": f"Need at least {self.config.min_samples} samples, got {len(current_data)}",
                 }
 
             # Align columns
-            common_columns = list(set(reference_data.columns) & set(current_data.columns))
+            common_columns = list(
+                set(reference_data.columns) & set(current_data.columns)
+            )
             reference_data = reference_data[common_columns]
             current_data = current_data[common_columns]
 
@@ -178,19 +196,21 @@ class DataDriftDetector:
                     "message": "evidently is not available or incompatible with this Python/pydantic version",
                 }
             # Build report with drift and quality metrics
-            report = Report(metrics=[
-                DataDriftPreset(),
-                DataQualityPreset(),
-                DatasetDriftMetric(),
-                DatasetMissingValuesMetric(),
-            ])
+            report = Report(
+                metrics=[
+                    DataDriftPreset(),
+                    DataQualityPreset(),
+                    DatasetDriftMetric(),
+                    DatasetMissingValuesMetric(),
+                ]
+            )
 
             try:
                 logging.info("Running drift detection...")
                 report.run(
                     reference_data=reference_data,
                     current_data=current_data,
-                    column_mapping=column_mapping
+                    column_mapping=column_mapping,
                 )
                 # Save HTML report
                 report.save_html(self.config.drift_report_path)
@@ -202,13 +222,17 @@ class DataDriftDetector:
                 }
 
             # Extract metrics
-            drift_results = self._extract_drift_metrics(report, reference_data, current_data)
+            drift_results = self._extract_drift_metrics(
+                report, reference_data, current_data
+            )
 
             # Save JSON metrics
             with open(self.config.drift_metrics_path, "w") as f:
                 json.dump(drift_results, f, indent=2, default=str)
 
-            logging.info(f"Drift detection completed. Drifted features: {drift_results['drifted_features_count']}/{drift_results['total_features']}")
+            logging.info(
+                f"Drift detection completed. Drifted features: {drift_results['drifted_features_count']}/{drift_results['total_features']}"
+            )
             return drift_results
 
         except Exception as e:
@@ -216,11 +240,8 @@ class DataDriftDetector:
             return {"status": "error", "message": str(e)}
 
     def _extract_drift_metrics(
-        self,
-        report: Report,
-        reference_data: pd.DataFrame,
-        current_data: pd.DataFrame
-    ) -> Dict[str, Any]:
+        self, report: Report, reference_data: pd.DataFrame, current_data: pd.DataFrame
+    ) -> dict[str, Any]:
         """Extract structured metrics from Evidently report."""
         # Get the raw metrics from report
         report_dict = report.as_dict()
@@ -242,11 +263,11 @@ class DataDriftDetector:
                     "drift_detected": result.get("drift_detected", False),
                     "drift_score": result.get("drift_score", 0.0),
                     "stattest": result.get("stattest", "unknown"),
-                    "stattest_threshold": result.get("stattest_threshold", 0.0)
+                    "stattest_threshold": result.get("stattest_threshold", 0.0),
                 }
 
         # Calculate drift share
-        total_features = len(common_columns) if 'common_columns' in locals() else len(reference_data.columns)
+        total_features = len(reference_data.columns)
         drifted_count = len(drifted_features)
         drift_share = drifted_count / total_features if total_features > 0 else 0
 
@@ -255,7 +276,7 @@ class DataDriftDetector:
 
         return {
             "status": "completed",
-            "timestamp": datetime.utcnow().isoformat(),
+            "timestamp": datetime.now(tz=UTC).isoformat(),
             "dataset_drift": dataset_drift,
             "drift_share": round(drift_share, 4),
             "drift_threshold": self.config.drift_threshold,
@@ -267,10 +288,10 @@ class DataDriftDetector:
             "reference_samples": len(reference_data),
             "current_samples": len(current_data),
             "report_html": self.config.drift_report_path,
-            "report_json": self.config.drift_metrics_path
+            "report_json": self.config.drift_metrics_path,
         }
 
-    def check_and_alert(self) -> Dict[str, Any]:
+    def check_and_alert(self) -> dict[str, Any]:
         """
         Main entry point: run drift detection and return alert status.
         Can be called from monitoring pipeline or scheduled job.
@@ -278,8 +299,10 @@ class DataDriftDetector:
         results = self.detect_drift()
 
         if results.get("status") == "completed" and results.get("alert"):
-            logging.warning(f"⚠️ DATA DRIFT ALERT: {results['drift_share']:.1%} features drifted "
-                          f"(threshold: {self.config.drift_threshold:.1%})")
+            logging.warning(
+                f"⚠️ DATA DRIFT ALERT: {results['drift_share']:.1%} features drifted "
+                f"(threshold: {self.config.drift_threshold:.1%})"
+            )
             logging.warning(f"Drifted features: {results['drifted_features']}")
 
         return results
@@ -290,7 +313,10 @@ def create_drift_detection_step():
     Factory function to create a drift detection step for DVC/pipeline integration.
     Returns a callable that can be used in DVC pipeline.
     """
-    def run_drift_detection(reference_path: str = None, current_path: str = None):
+
+    def run_drift_detection(
+        reference_path: str | None = None, current_path: str | None = None
+    ):
         detector = DataDriftDetector()
 
         if reference_path and os.path.exists(reference_path):

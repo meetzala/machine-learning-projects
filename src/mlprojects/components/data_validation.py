@@ -1,12 +1,11 @@
-import os
-import sys
 import json
 import logging
-import pandas as pd
-import numpy as np
+import os
+import sys
 from dataclasses import dataclass
-from pathlib import Path
-from typing import Dict, List, Tuple, Optional
+
+import numpy as np
+import pandas as pd
 
 from mlprojects.exception import CustomException
 from mlprojects.logger import logging
@@ -40,7 +39,7 @@ class DataValidation:
             validation_results = {
                 "train_shape": train_df.shape,
                 "test_shape": test_df.shape,
-                "checks": {}
+                "checks": {},
             }
 
             all_passed = True
@@ -95,47 +94,58 @@ class DataValidation:
         except Exception as e:
             raise CustomException(e, sys)
 
-    def _check_missing_values(self, train_df: pd.DataFrame, test_df: pd.DataFrame) -> Dict:
+    def _check_missing_values(
+        self, train_df: pd.DataFrame, test_df: pd.DataFrame
+    ) -> dict:
         """Check for missing values above threshold."""
         train_missing = train_df.isnull().mean()
         test_missing = test_df.isnull().mean()
 
-        train_high = train_missing[train_missing > self.config.missing_threshold].index.tolist()
-        test_high = test_missing[test_missing > self.config.missing_threshold].index.tolist()
+        train_high = train_missing[
+            train_missing > self.config.missing_threshold
+        ].index.tolist()
+        test_high = test_missing[
+            test_missing > self.config.missing_threshold
+        ].index.tolist()
 
         return {
             "passed": len(train_high) == 0 and len(test_high) == 0,
             "train_high_missing": train_high,
             "test_high_missing": test_high,
-            "threshold": self.config.missing_threshold
+            "threshold": self.config.missing_threshold,
         }
 
-    def _check_dtype_consistency(self, train_df: pd.DataFrame, test_df: pd.DataFrame) -> Dict:
+    def _check_dtype_consistency(
+        self, train_df: pd.DataFrame, test_df: pd.DataFrame
+    ) -> dict:
         """Check that train and test have same dtypes for common columns."""
         common_cols = set(train_df.columns) & set(test_df.columns)
         dtype_mismatches = []
 
         for col in common_cols:
             if train_df[col].dtype != test_df[col].dtype:
-                dtype_mismatches.append({
-                    "column": col,
-                    "train_dtype": str(train_df[col].dtype),
-                    "test_dtype": str(test_df[col].dtype)
-                })
+                dtype_mismatches.append(
+                    {
+                        "column": col,
+                        "train_dtype": str(train_df[col].dtype),
+                        "test_dtype": str(test_df[col].dtype),
+                    }
+                )
 
-        return {
-            "passed": len(dtype_mismatches) == 0,
-            "mismatches": dtype_mismatches
-        }
+        return {"passed": len(dtype_mismatches) == 0, "mismatches": dtype_mismatches}
 
-    def _check_target_distribution(self, train_df: pd.DataFrame, test_df: pd.DataFrame) -> Dict:
+    def _check_target_distribution(
+        self, train_df: pd.DataFrame, test_df: pd.DataFrame
+    ) -> dict:
         """Check target column exists and has similar distribution."""
-        target_cols = [c for c in train_df.columns if "target" in c.lower() or "label" in c.lower()]
+        target_cols = [
+            c for c in train_df.columns if "target" in c.lower() or "label" in c.lower()
+        ]
 
         if not target_cols:
             return {
                 "passed": False,
-                "message": "No target column found (looking for 'target' or 'label')"
+                "message": "No target column found (looking for 'target' or 'label')",
             }
 
         target_col = target_cols[0]
@@ -143,7 +153,7 @@ class DataValidation:
         if target_col not in test_df.columns:
             return {
                 "passed": False,
-                "message": f"Target column '{target_col}' missing in test data"
+                "message": f"Target column '{target_col}' missing in test data",
             }
 
         train_dist = train_df[target_col].value_counts(normalize=True).sort_index()
@@ -159,10 +169,10 @@ class DataValidation:
             "train_distribution": train_dist.to_dict(),
             "test_distribution": test_dist.to_dict(),
             "missing_in_test": list(missing_in_test),
-            "missing_in_train": list(missing_in_train)
+            "missing_in_train": list(missing_in_train),
         }
 
-    def _check_high_correlation(self, train_df: pd.DataFrame) -> Dict:
+    def _check_high_correlation(self, train_df: pd.DataFrame) -> dict:
         """Find highly correlated feature pairs."""
         numeric_cols = train_df.select_dtypes(include=[np.number]).columns
         if len(numeric_cols) < 2:
@@ -173,21 +183,25 @@ class DataValidation:
 
         high_corr_pairs = []
         for col in upper.columns:
-            high_corr = upper[col][upper[col] > self.config.correlation_threshold].index.tolist()
+            high_corr = upper[col][
+                upper[col] > self.config.correlation_threshold
+            ].index.tolist()
             for other in high_corr:
-                high_corr_pairs.append({
-                    "feature_1": col,
-                    "feature_2": other,
-                    "correlation": round(corr_matrix.loc[col, other], 4)
-                })
+                high_corr_pairs.append(
+                    {
+                        "feature_1": col,
+                        "feature_2": other,
+                        "correlation": round(corr_matrix.loc[col, other], 4),
+                    }
+                )
 
         return {
             "passed": True,  # Warning only
             "threshold": self.config.correlation_threshold,
-            "high_correlation_pairs": high_corr_pairs
+            "high_correlation_pairs": high_corr_pairs,
         }
 
-    def _check_duplicates(self, train_df: pd.DataFrame, test_df: pd.DataFrame) -> Dict:
+    def _check_duplicates(self, train_df: pd.DataFrame, test_df: pd.DataFrame) -> dict:
         """Check for duplicate rows."""
         train_dups = train_df.duplicated().sum()
         test_dups = test_df.duplicated().sum()
@@ -202,10 +216,10 @@ class DataValidation:
             "passed": train_dups == 0 and test_dups == 0 and overlap == 0,
             "train_duplicates": int(train_dups),
             "test_duplicates": int(test_dups),
-            "train_test_overlap": int(overlap)
+            "train_test_overlap": int(overlap),
         }
 
-    def _check_constant_features(self, train_df: pd.DataFrame) -> Dict:
+    def _check_constant_features(self, train_df: pd.DataFrame) -> dict:
         """Check for constant or near-constant features."""
         constant_features = []
         quasi_constant = []
@@ -229,10 +243,10 @@ class DataValidation:
             "passed": len(constant_features) == 0,
             "constant_features": constant_features,
             "quasi_constant_features": quasi_constant,
-            "message": f"Found {len(constant_features)} constant, {len(quasi_constant)} quasi-constant features"
+            "message": f"Found {len(constant_features)} constant, {len(quasi_constant)} quasi-constant features",
         }
 
-    def _generate_html_report(self, results: Dict):
+    def _generate_html_report(self, results: dict):
         """Generate HTML validation report."""
         html = f"""
 <!DOCTYPE html>
@@ -263,8 +277,8 @@ class DataValidation:
     </div>
 """
 
-        for check_name, check_result in results['checks'].items():
-            status = "pass" if check_result.get('passed', True) else "fail"
+        for check_name, check_result in results["checks"].items():
+            status = "pass" if check_result.get("passed", True) else "fail"
             html += f"""
     <h2>{check_name.replace('_', ' ').title()} <span class="{status}">[{status.upper()}]</span></h2>
     <pre>{json.dumps(check_result, indent=2)}</pre>
@@ -286,11 +300,14 @@ if __name__ == "__main__":
     config = DataValidationConfig()
     validator = DataValidation(config)
     # Create dummy data for testing
-    import pandas as pd
     import numpy as np
+    import pandas as pd
+
     df = pd.DataFrame(np.random.randn(100, 5), columns=[f"f{i}" for i in range(5)])
     df["target"] = np.random.randint(0, 2, 100)
     df.to_csv("artifacts/train.csv", index=False)
     df.to_csv("artifacts/test.csv", index=False)
-    result = validator.initiate_data_validation("artifacts/train.csv", "artifacts/test.csv")
+    result = validator.initiate_data_validation(
+        "artifacts/train.csv", "artifacts/test.csv"
+    )
     print(f"Validation passed: {result}")

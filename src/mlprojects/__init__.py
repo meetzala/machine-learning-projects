@@ -9,10 +9,10 @@ __email__ = "meetzala@example.com"
 # Package metadata
 __all__ = [
     "components",
-    "pipelines",
-    "serving",
     "config",
-    "utils",
     "exception",
     "logger",
+    "pipelines",
+    "serving",
+    "utils",
 ]
