@@ -4,6 +4,7 @@ import logging
 import pandas as pd
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Tuple
 from sklearn.model_selection import train_test_split
 
 from mlprojects.exception import CustomException
@@ -38,8 +39,12 @@ class DataIngestion:
 
             # Load data from source
             if self.config.source_url and self.config.source_url.startswith("http"):
-                logging.info(f"Downloading data from {self.config.source_url}")
-                df = pd.read_csv(self.config.source_url)
+                try:
+                    logging.info(f"Downloading data from {self.config.source_url}")
+                    df = pd.read_csv(self.config.source_url)
+                except Exception as download_error:
+                    logging.warning(f"Failed to download from {self.config.source_url}: {download_error}. Falling back to synthetic data.")
+                    df = self._generate_synthetic_data()
             elif os.path.exists("data/raw_data.csv"):
                 logging.info("Loading data from local data/raw_data.csv")
                 df = pd.read_csv("data/raw_data.csv")

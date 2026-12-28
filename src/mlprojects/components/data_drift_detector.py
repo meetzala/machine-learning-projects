@@ -8,16 +8,25 @@ from datetime import datetime
 
 import numpy as np
 import pandas as pd
-from evidently import ColumnMapping
-from evidently.report import Report
-from evidently.metric_preset import DataDriftPreset, DataQualityPreset, TargetDriftPreset
-from evidently.metrics import (
-    ColumnDriftMetric,
-    DatasetDriftMetric,
-    DatasetMissingValuesMetric,
-    ColumnSummaryMetric,
-    ColumnQuantileMetric,
-)
+
+try:
+    from evidently import ColumnMapping
+    from evidently.report import Report
+    from evidently.metric_preset import DataDriftPreset, DataQualityPreset, TargetDriftPreset
+    from evidently.metrics import (
+        ColumnDriftMetric,
+        DatasetDriftMetric,
+        DatasetMissingValuesMetric,
+        ColumnSummaryMetric,
+        ColumnQuantileMetric,
+    )
+    EVIDENTLY_AVAILABLE = True
+except Exception:  # evidently may be incompatible with newer Python/pydantic
+    ColumnMapping = Report = None  # type: ignore[assignment]
+    DataDriftPreset = DataQualityPreset = TargetDriftPreset = None  # type: ignore[assignment]
+    ColumnDriftMetric = DatasetDriftMetric = DatasetMissingValuesMetric = None  # type: ignore[assignment]
+    ColumnSummaryMetric = ColumnQuantileMetric = None  # type: ignore[assignment]
+    EVIDENTLY_AVAILABLE = False
 
 from mlprojects.exception import CustomException
 from mlprojects.logger import logging
@@ -163,6 +172,11 @@ class DataDriftDetector:
             # Create column mapping
             column_mapping = self._create_column_mapping(metadata or {})
 
+            if not EVIDENTLY_AVAILABLE:
+                return {
+                    "status": "error",
+                    "message": "evidently is not available or incompatible with this Python/pydantic version",
+                }
             # Build report with drift and quality metrics
             report = Report(metrics=[
                 DataDriftPreset(),
@@ -171,15 +185,21 @@ class DataDriftDetector:
                 DatasetMissingValuesMetric(),
             ])
 
-            logging.info("Running drift detection...")
-            report.run(
-                reference_data=reference_data,
-                current_data=current_data,
-                column_mapping=column_mapping
-            )
-
-            # Save HTML report
-            report.save_html(self.config.drift_report_path)
+            try:
+                logging.info("Running drift detection...")
+                report.run(
+                    reference_data=reference_data,
+                    current_data=current_data,
+                    column_mapping=column_mapping
+                )
+                # Save HTML report
+                report.save_html(self.config.drift_report_path)
+            except Exception as e:
+                logging.error(f"Evidently drift run failed: {e}")
+                return {
+                    "status": "error",
+                    "message": f"evidently drift detection failed: {e}",
+                }
 
             # Extract metrics
             drift_results = self._extract_drift_metrics(report, reference_data, current_data)
@@ -286,9 +306,10 @@ def create_drift_detection_step():
     return run_drift_detection
 
 
-if __name__ == "__main__":
-    # CLI usage
+def main() -> None:
+    """CLI entry point for data drift detection (mlprojects-drift)."""
     import argparse
+
     parser = argparse.ArgumentParser(description="Run data drift detection")
     parser.add_argument("--reference", help="Path to reference data (parquet)")
     parser.add_argument("--current", help="Path to current data (parquet)")
@@ -308,3 +329,7 @@ if __name__ == "__main__":
     # Exit with error code if drift detected
     if results.get("alert"):
         sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

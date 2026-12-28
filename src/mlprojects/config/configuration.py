@@ -121,7 +121,7 @@ class ConfigurationManager:
 
     def get_data_ingestion_config(self) -> DataIngestionConfig:
         params = self.params.get("data_ingestion", {})
-        config = self.config.get("data_ingestion", {})
+        config = self.config.get("data_ingestion") or {}
 
         return DataIngestionConfig(
             raw_data_path=config.get("raw_data_path", params.get("raw_data_path", "artifacts/raw_data.csv")),
@@ -135,7 +135,7 @@ class ConfigurationManager:
 
     def get_data_validation_config(self) -> DataValidationConfig:
         params = self.params.get("data_validation", {})
-        config = self.config.get("data_validation", {})
+        config = self.config.get("data_validation") or {}
 
         return DataValidationConfig(
             missing_threshold=config.get("missing_threshold", params.get("missing_threshold", 0.5)),
@@ -148,7 +148,7 @@ class ConfigurationManager:
 
     def get_data_transformation_config(self) -> DataTransformationConfig:
         params = self.params.get("data_transformation", {})
-        config = self.config.get("data_transformation", {})
+        config = self.config.get("data_transformation") or {}
 
         return DataTransformationConfig(
             numerical_features=config.get("numerical_features", params.get("numerical_features", [])),
@@ -166,7 +166,7 @@ class ConfigurationManager:
 
     def get_model_trainer_config(self) -> ModelTrainerConfig:
         params = self.params.get("model", {})
-        config = self.config.get("model_trainer", {})
+        config = self.config.get("model_trainer") or {}
 
         return ModelTrainerConfig(
             trained_model_file_path=config.get("trained_model_file_path", params.get("trained_model_file_path", "artifacts/model.pkl")),
@@ -176,7 +176,7 @@ class ConfigurationManager:
 
     def get_model_evaluation_config(self) -> ModelEvaluationConfig:
         params = self.params.get("evaluation", {})
-        config = self.config.get("model_evaluation", {})
+        config = self.config.get("model_evaluation") or {}
 
         return ModelEvaluationConfig(
             metrics=config.get("metrics", params.get("metrics", ["accuracy", "precision", "recall", "f1_score", "roc_auc"])),
@@ -189,7 +189,7 @@ class ConfigurationManager:
 
     def get_deploy_config(self) -> DeployConfig:
         params = self.params.get("deploy", {})
-        config = self.config.get("deploy", {})
+        config = self.config.get("deploy") or {}
 
         return DeployConfig(
             min_f1_score=config.get("min_f1_score", params.get("min_f1_score", 0.75)),
@@ -201,7 +201,7 @@ class ConfigurationManager:
 
     def get_mlflow_config(self) -> MLflowConfig:
         params = self.params.get("mlflow", {})
-        config = self.config.get("mlflow", {})
+        config = self.config.get("mlflow") or {}
 
         return MLflowConfig(
             tracking_uri=config.get("tracking_uri", params.get("tracking_uri", "sqlite:///mlflow/mlflow.db")),
@@ -213,7 +213,7 @@ class ConfigurationManager:
 
     def get_api_config(self) -> APIConfig:
         params = self.params.get("api", {})
-        config = self.config.get("api", {})
+        config = self.config.get("api") or {}
 
         return APIConfig(
             host=config.get("host", params.get("host", "0.0.0.0")),
@@ -225,7 +225,7 @@ class ConfigurationManager:
 
     def get_drift_config(self) -> DriftConfig:
         params = self.params.get("drift", {})
-        config = self.config.get("drift", {})
+        config = self.config.get("drift") or {}
 
         return DriftConfig(
             reference_data_path=config.get("reference_data_path", params.get("reference_data_path", "artifacts/reference_data.parquet")),

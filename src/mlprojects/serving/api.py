@@ -78,7 +78,7 @@ ACTIVE_MODEL_VERSION = create_metric(
 
 
 class ModelManager:
-    \"\"\"Manages model loading, versioning, and predictions.\"\"\"
+    """Manages model loading, versioning, and predictions."""
 
     def __init__(self, model_dir: str = "artifacts"):
         self.model_dir = model_dir
@@ -89,7 +89,7 @@ class ModelManager:
         self._load_latest_model()
 
     def _load_latest_model(self) -> bool:
-        \"\"\"Load the latest model and preprocessor from artifacts directory.\"\"\"
+        """Load the latest model and preprocessor from artifacts directory."""
         try:
             model_path = os.path.join(self.model_dir, "model.pkl")
             preprocessor_path = os.path.join(self.model_dir, "preprocessor.pkl")
@@ -123,7 +123,7 @@ class ModelManager:
             return False
 
     def predict(self, features: np.ndarray) -> Dict[str, Any]:
-        \"\"\"Make predictions with timing and metrics.\"\"\"
+        """Make predictions with timing and metrics."""
         start_time = time.time()
 
         try:
@@ -161,7 +161,7 @@ class ModelManager:
             raise
 
     def health_check(self) -> Dict[str, Any]:
-        \"\"\"Health check endpoint data.\"\"\"
+        """Health check endpoint data."""
         return {
             "status": "healthy" if self.model is not None else "unhealthy",
             "model_version": self.model_version,
@@ -176,7 +176,7 @@ model_manager = ModelManager()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    \"\"\"Application lifespan manager.\"\"\"
+    """Application lifespan manager."""
     logger.info("Starting ML Model Serving API...")
     model_manager._load_latest_model()
     yield
@@ -262,13 +262,13 @@ async def metrics_middleware(request: Request, call_next):
 # API Endpoints
 @app.get("/health", response_model=HealthResponse, tags=["Health"])
 async def health_check():
-    \"\"\"Health check endpoint for load balancers.\"\"\"
+    """Health check endpoint for load balancers."""
     return model_manager.health_check()
 
 
 @app.get("/ready", tags=["Health"])
 async def readiness_check():
-    \"\"\"Readiness check - returns 200 if model is loaded.\"\"\"
+    """Readiness check - returns 200 if model is loaded."""
     if model_manager.model is None:
         raise HTTPException(status_code=503, detail="Model not loaded")
     return {"status": "ready", "model_version": model_manager.model_version}
@@ -276,7 +276,7 @@ async def readiness_check():
 
 @app.post("/predict", response_model=PredictionResponse, tags=["Inference"])
 async def predict(request: PredictionRequest):
-    \"\"\"Make predictions on input features.\"\"\"
+    """Make predictions on input features."""
     try:
         features = np.array(request.features, dtype=np.float32)
         result = model_manager.predict(features)
@@ -290,13 +290,13 @@ async def predict(request: PredictionRequest):
 
 @app.post("/predict_single", response_model=PredictionResponse, tags=["Inference"])
 async def predict_single(features: List[float]):
-    \"\"\"Convenience endpoint for single prediction.\"\"\"
+    """Convenience endpoint for single prediction."""
     return await predict(PredictionRequest(features=[features]))
 
 
 @app.get("/model/info", tags=["Model"])
 async def model_info():
-    \"\"\"Get detailed model information.\"\"\"
+    """Get detailed model information."""
     return {
         "model_version": model_manager.model_version,
         "model_type": type(model_manager.model).__name__ if model_manager.model else None,
@@ -307,15 +307,21 @@ async def model_info():
 
 @app.get("/metrics", tags=["Monitoring"])
 async def metrics():
-    \"\"\"Prometheus metrics endpoint.\"\"\"
+    """Prometheus metrics endpoint."""
     return Response(content=generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
 
-if __name__ == "__main__":
+def main() -> None:
+    """Entry point for running the API server directly (mlprojects-serve)."""
     import uvicorn
+
     uvicorn.run(
-        "api:app",
-        host="0.0.0.0",
-        port=int(os.getenv("PORT", 8000)),
-        reload=os.getenv("ENVIRONMENT") == "development"
+        app,
+        host=os.getenv("API_HOST", "0.0.0.0"),
+        port=int(os.getenv("API_PORT", 8000)),
+        reload=os.getenv("ENVIRONMENT") == "development",
     )
+
+
+if __name__ == "__main__":
+    main()

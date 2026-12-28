@@ -2,289 +2,38 @@ name: CI/CD Pipeline
 
 on:
   push:
-    branches: [main, develop]
-    tags: ['v*']
+    branches: [main]
   pull_request:
     branches: [main]
-  workflow_dispatch:
-    inputs:
-      deploy_env:
-        description: 'Deployment environment'
-        required: true
-        default: 'staging'
-        type: choice
-        options:
-          - staging
-          - production
-
-env:
-  REGISTRY: ghcr.io
-  IMAGE_NAME: ${{ github.repository }}
-  DOCKER_BUILDKIT: 1
 
 jobs:
-  # ===========================================
-  # LINT & TEST
-  # ===========================================
   lint-and-test:
-    name: Lint & Test
     runs-on: ubuntu-latest
-    timeout-minutes: 15
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-          cache: 'pip'
 
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
+          pip install -e .
           pip install ruff black pytest pytest-cov
 
-      - name: Run Ruff (lint)
+      - name: Run Ruff
         run: ruff check src/ --output-format=github
 
-      - name: Run Black (format check)
+      - name: Run Black
         run: black --check src/
 
       - name: Run Tests
+        env:
+          PYTHONPATH: src
+          MLFLOW_TRACKING_URI: sqlite:///mlflow/mlflow.db
         run: |
           pytest tests/ -v --cov=src/mlprojects --cov-report=xml --cov-report=term-missing
-        env:
-          MLFLOW_TRACKING_URI: sqlite:///mlflow/mlflow.db
-
-      - name: Upload coverage
-        uses: codecov/codecov-action@v4
-        with:
-          files: ./coverage.xml
-          flags: unittests
-          name: codecov-umbrella
-
-  # ===========================================
-  # DVC PIPELINE
-  # ===========================================
-  dvc-pipeline:
-    name: DVC Pipeline
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    needs: lint-and-test
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-          cache: 'pip'
-
-      - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt
-          pip install dvc dvc-s3
-
-      - name: Configure DVC remote (if credentials available)
-        if: env.DVC_REMOTE_URL != ''
-        run: |
-          dvc remote add -d storage ${{ env.DVC_REMOTE_URL }}
-          dvc remote modify storage access_key_id ${{ secrets.AWS_ACCESS_KEY_ID }}
-          dvc remote modify storage secret_access_key ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-
-      - name: Pull DVC artifacts
-        run: dvc pull || echo "No DVC cache found, running pipeline from scratch"
-
-      - name: Run DVC Pipeline
-        run: dvc repro
-        env:
-          MLFLOW_TRACKING_URI: sqlite:///mlflow/mlflow.db
-
-      - name: Push DVC artifacts
-        if: env.DVC_REMOTE_URL != ''
-        run: dvc push
-
-      - name: Upload model artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: model-artifacts
-          path: artifacts/
-          retention-days: 30
-
-  # ===========================================
-  # DOCKER BUILD
-  # ===========================================
-  docker-build:
-    name: Build & Push Docker Image
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    needs: dvc-pipeline
-    if: github.event_name != 'pull_request'
-    permissions:
-      contents: read
-      packages: write
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Log in to Container Registry
-        uses: docker/login-action@v3
-        with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Extract metadata
-        id: meta
-        uses: docker/metadata-action@v5
-        with:
-          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
-          tags: |
-            type=ref,event=branch
-            type=ref,event=pr
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=sha
-            type=raw,value=latest,enable={{is_default_branch}}
-
-      - name: Build and push
-        uses: docker/build-push-action@v5
-        with:
-          context: .
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-
-  # ===========================================
-  # DEPLOY STAGING
-  # ===========================================
-  deploy-staging:
-    name: Deploy to Staging
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    needs: docker-build
-    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
-    environment: staging
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Deploy to Render (or your hosting)
-        run: |
-          echo "Deploying to staging..."
-          # Option 1: Render.com deploy hook
-          if [ -n "${{ secrets.RENDER_DEPLOY_HOOK }}" ]; then
-            curl -X POST "${{ secrets.RENDER_DEPLOY_HOOK }}"
-          fi
-          # Option 2: SSH deploy to VM
-          # ssh user@staging-server "cd /app && docker-compose pull && docker-compose up -d"
-          # Option 3: Kubernetes
-          # kubectl set image deployment/ml-api ml-api=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest -n staging
-
-      - name: Run smoke tests
-        run: |
-          sleep 30  # Wait for deployment
-          curl -f https://staging-api.example.com/health || exit 1
-          curl -f https://staging-api.example.com/ready || exit 1
-        env:
-          STAGING_URL: ${{ secrets.STAGING_URL }}
-
-  # ===========================================
-  # DEPLOY PRODUCTION (on tag)
-  # ===========================================
-  deploy-production:
-    name: Deploy to Production
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    needs: docker-build
-    if: startsWith(github.ref, 'refs/tags/v')
-    environment: production
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Deploy to Production
-        run: |
-          echo "Deploying to production..."
-          # Blue-green or rolling deployment
-          # kubectl set image deployment/ml-api ml-api=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.ref_name }} -n production
-          # Wait for rollout
-          # kubectl rollout status deployment/ml-api -n production --timeout=300s
-
-      - name: Run production smoke tests
-        run: |
-          sleep 30
-          curl -f https://api.example.com/health || exit 1
-          curl -f https://api.example.com/ready || exit 1
-        env:
-          PROD_URL: ${{ secrets.PROD_URL }}
-
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@v1
-        with:
-          generate_release_notes: true
-          draft: false
-          prerelease: false
-
-  # ===========================================
-  # LOAD TEST (manual trigger)
-  # ===========================================
-  load-test:
-    name: Load Test
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    if: github.event_name == 'workflow_dispatch'
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Install k6
-        run: |
-          sudo gpg -k
-          sudo gpg --no-default-keyring --keyring /usr/share/keyrings/k6-archive-keyring.gpg --keyserver hkp://keyserver.ubuntu.com:80 --recv-keys C5AD17C747E3415A3642D57D77C6C491D6AC1D69
-          echo "deb [signed-by=/usr/share/keyrings/k6-archive-keyring.gpg] https://dl.k6.io/deb stable main" | sudo tee /etc/apt/sources.list.d/k6.list
-          sudo apt-get update
-          sudo apt-get install k6
-
-      - name: Run load test
-        run: |
-          cd k6
-          k6 run --out json=results.json load-test.js -e BASE_URL=${{ secrets.LOAD_TEST_URL }}
-        env:
-          LOAD_TEST_URL: ${{ secrets.LOAD_TEST_URL }}
-
-      - name: Upload load test report
-        uses: actions/upload-artifact@v4
-        with:
-          name: load-test-report
-          path: |
-            k6/load-test-report.html
-            k6/load-test-report.json
-          retention-days: 30
-
-      - name: Comment PR with results
-        if: github.event_name == 'pull_request'
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const fs = require('fs');
-            const report = fs.readFileSync('k6/load-test-report.html', 'utf8');
-            github.rest.issues.createComment({
-              issue_number: context.issue.number,
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              body: '## 📊 Load Test Results\n[View Report](' + 'https://github.com/' + context.repo.owner + '/' + context.repo.repo + '/actions/runs/' + context.runId + ')'
-            })

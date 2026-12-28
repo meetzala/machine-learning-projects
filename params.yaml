@@ -3,7 +3,7 @@
 
 # Data Ingestion
 data_ingestion:
-  source_url: "https://example.com/data.csv"  # Replace with actual source
+  source_url: ""  # Set to a real URL to download data; empty uses local data/raw_data.csv or synthetic demo data
   raw_data_path: "artifacts/raw_data.csv"
   test_size: 0.2
   random_state: 42

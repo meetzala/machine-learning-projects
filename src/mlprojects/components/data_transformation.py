@@ -73,8 +73,11 @@ class DataTransformation:
             X_test = test_df.drop(columns=[target_col])
             y_test = test_df[target_col]
 
-            # Auto-detect feature types if not specified
-            if self.config.numerical_features is None or self.config.categorical_features is None:
+            # Auto-detect feature types if not specified (None or empty list)
+            if (
+                not self.config.numerical_features
+                or not self.config.categorical_features
+            ):
                 self._detect_feature_types(X_train)
 
             # Build preprocessor
