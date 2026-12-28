@@ -113,7 +113,7 @@ jobs:
         run: dvc push
 
       - name: Upload model artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: model-artifacts
           path: artifacts/
@@ -267,7 +267,7 @@ jobs:
           LOAD_TEST_URL: ${{ secrets.LOAD_TEST_URL }}
 
       - name: Upload load test report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: load-test-report
           path: |
