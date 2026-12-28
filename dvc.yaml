@@ -1,0 +1,105 @@
+# DVC Pipeline Configuration
+# Run with: dvc repro
+
+stages:
+  # Stage 1: Data Ingestion
+  data_ingestion:
+    cmd: python -m mlprojects.pipelines.data_ingestion
+    deps:
+      - src/mlprojects/components/data_ingestion.py
+      - src/mlprojects/config/configuration.py
+      - params.yaml
+    outs:
+      - artifacts/raw_data.csv:
+          cache: true
+      - artifacts/ingestion_metadata.json:
+          cache: true
+
+  # Stage 2: Data Validation
+  data_validation:
+    cmd: python -m mlprojects.pipelines.data_validation
+    deps:
+      - src/mlprojects/components/data_validation.py
+      - artifacts/raw_data.csv
+    outs:
+      - artifacts/validation_report.html:
+          cache: false
+      - artifacts/validation_metrics.json:
+          cache: false
+
+  # Stage 3: Data Transformation
+  data_transformation:
+    cmd: python -m mlprojects.pipelines.data_transformation
+    deps:
+      - src/mlprojects/components/data_transformation.py
+      - artifacts/raw_data.csv
+    outs:
+      - artifacts/train_array.npy:
+          cache: true
+      - artifacts/test_array.npy:
+          cache: true
+      - artifacts/preprocessor.pkl:
+          cache: true
+      - artifacts/transformation_metadata.json:
+          cache: false
+
+  # Stage 4: Model Training (with MLflow)
+  model_training:
+    cmd: python -m mlprojects.pipelines.model_training
+    deps:
+      - src/mlprojects/components/model_trainer.py
+      - artifacts/train_array.npy
+      - artifacts/test_array.npy
+      - artifacts/preprocessor.pkl
+    outs:
+      - artifacts/model.pkl:
+          cache: true
+      - artifacts/model_report.json:
+          cache: false
+    params:
+      - model.n_estimators
+      - model.max_depth
+      - model.random_state
+
+  # Stage 5: Model Evaluation
+  model_evaluation:
+    cmd: python -m mlprojects.pipelines.model_evaluation
+    deps:
+      - src/mlprojects/components/model_evaluation.py
+      - artifacts/model.pkl
+      - artifacts/test_array.npy
+      - artifacts/preprocessor.pkl
+    outs:
+      - artifacts/evaluation_metrics.json:
+          cache: false
+      - artifacts/evaluation_report.html:
+          cache: false
+
+  # Stage 6: Data Drift Detection
+  drift_detection:
+    cmd: python -m mlprojects.components.data_drift_detector --reference artifacts/reference_data.parquet --current artifacts/current_data.parquet
+    deps:
+      - src/mlprojects/components/data_drift_detector.py
+      - artifacts/reference_data.parquet
+      - artifacts/current_data.parquet
+    outs:
+      - artifacts/drift_report.html:
+          cache: false
+      - artifacts/drift_metrics.json:
+          cache: false
+
+  # Stage 7: Model Deployment (conditional on metrics)
+  model_deployment:
+    cmd: python -m mlprojects.pipelines.deploy_model
+    deps:
+      - src/mlprojects/pipelines/deploy_model.py
+      - artifacts/model.pkl
+      - artifacts/model_report.json
+      - artifacts/evaluation_metrics.json
+    outs:
+      - artifacts/deployment_status.json:
+          cache: false
+    params:
+      - deploy.min_f1_score
+      - deploy.min_precision
+      - deploy.min_recall

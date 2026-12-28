@@ -1,0 +1,80 @@
+# Dependabot Configuration
+# Automated dependency updates for security and maintenance
+
+version: 2
+updates:
+  # Python dependencies
+  - package-ecosystem: "pip"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "UTC"
+    labels:
+      - "dependencies"
+      - "python"
+    commit-message:
+      prefix: "[deps] "
+      prefix-development: "[deps-dev] "
+    groups:
+      # Group ML dependencies together
+      ml-frameworks:
+        patterns:
+          - "scikit-learn"
+          - "tensorflow*"
+          - "torch*"
+          - "xgboost"
+          - "lightgbm"
+        update-types:
+          - "minor"
+          - "patch"
+      # Group monitoring dependencies
+      monitoring:
+        patterns:
+          - "prometheus*"
+          - "grafana*"
+          - "evidently*"
+        update-types:
+          - "minor"
+          - "patch"
+      # Group dev dependencies
+      dev-tools:
+        patterns:
+          - "pytest*"
+          - "ruff"
+          - "black"
+          - "mypy"
+          - "pre-commit"
+        update-types:
+          - "minor"
+          - "patch"
+    open-pull-requests-limit: 10
+
+  # GitHub Actions
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "UTC"
+    labels:
+      - "dependencies"
+      - "github-actions"
+    commit-message:
+      prefix: "[actions] "
+
+  # Docker
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "UTC"
+    labels:
+      - "dependencies"
+      - "docker"
+    commit-message:
+      prefix: "[docker] "
