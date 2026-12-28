@@ -1,0 +1,104 @@
+# ML Project Configuration
+# Override params.yaml values here for environment-specific settings
+
+# Data Ingestion
+data_ingestion:
+  # raw_data_path: "artifacts/raw_data.csv"
+  # train_data_path: "artifacts/train.csv"
+  # test_data_path: "artifacts/test.csv"
+  # source_url: ""  # Set to download from URL
+  # test_size: 0.2
+  # random_state: 42
+  # target_column: "target"
+
+# Data Validation
+data_validation:
+  # missing_threshold: 0.5
+  # correlation_threshold: 0.95
+  # drift_threshold: 0.3
+  # generate_report: true
+  # report_path: "artifacts/validation_report.html"
+  # metrics_path: "artifacts/validation_metrics.json"
+
+# Data Transformation
+data_transformation:
+  # numerical_features: []  # Auto-detect if empty
+  # categorical_features: []  # Auto-detect if empty
+  # target_column: "target"
+  # scaling_method: "standard"  # standard, minmax, robust
+  # encoding_method: "onehot"  # onehot, label
+  # handle_imbalance: true
+  # sampling_strategy: "auto"  # auto, smote, undersample, none
+  # preprocessor_path: "artifacts/preprocessor.pkl"
+  # train_array_path: "artifacts/train_array.npy"
+  # test_array_path: "artifacts/test_array.npy"
+  # metadata_path: "artifacts/transformation_metadata.json"
+
+# Model Trainer
+model_trainer:
+  # trained_model_file_path: "artifacts/model.pkl"
+  # model_report_file_path: "artifacts/model_report.json"
+  # mlflow_experiment_name: "mlproject-training"
+
+# Model Evaluation
+model_evaluation:
+  # metrics: ["accuracy", "precision", "recall", "f1_score", "roc_auc"]
+  # threshold_optimization: true
+  # business_metric: "f1_score"
+  # report_path: "artifacts/evaluation_report.html"
+  # metrics_path: "artifacts/evaluation_metrics.json"
+  # plots_dir: "artifacts/evaluation_plots"
+
+# Deployment Gate
+deploy:
+  # min_f1_score: 0.75
+  # min_precision: 0.70
+  # min_recall: 0.70
+  # min_roc_auc: 0.80
+  # require_all: true
+
+# MLflow
+mlflow:
+  # tracking_uri: "sqlite:///mlflow/mlflow.db"
+  # experiment_name: "mlproject-training"
+  # registry_uri: "sqlite:///mlflow/mlflow.db"
+  # auto_log: true
+  # registered_model_name: "mlproject-model"
+
+# API Server
+api:
+  # host: "0.0.0.0"
+  # port: 8000
+  # workers: 4
+  # timeout: 30
+  # max_batch_size: 100
+
+# Drift Detection
+drift:
+  # reference_data_path: "artifacts/reference_data.parquet"
+  # current_data_path: "artifacts/current_data.parquet"
+  # drift_threshold: 0.3
+  # min_samples: 100
+  # check_frequency: "daily"
+
+# Environment-specific overrides (uncomment and modify for each env)
+# environments:
+#   development:
+#     mlflow:
+#       tracking_uri: "sqlite:///mlflow/mlflow.db"
+#     api:
+#       host: "0.0.0.0"
+#       port: 8000
+#   staging:
+#     mlflow:
+#       tracking_uri: "postgresql://user:pass@staging-db:5432/mlflow"
+#     api:
+#       host: "0.0.0.0"
+#       port: 8000
+#   production:
+#     mlflow:
+#       tracking_uri: "postgresql://user:pass@prod-db:5432/mlflow"
+#     api:
+#       host: "0.0.0.0"
+#       port: 8000
+#       workers: 8

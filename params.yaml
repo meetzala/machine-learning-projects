@@ -1,0 +1,89 @@
+# DVC Parameters - Centralized configuration for pipeline stages
+# Access in code with: dvc.api.params_show()
+
+# Data Ingestion
+data_ingestion:
+  source_url: "https://example.com/data.csv"  # Replace with actual source
+  raw_data_path: "artifacts/raw_data.csv"
+  test_size: 0.2
+  random_state: 42
+  target_column: "target"
+
+# Data Validation
+data_validation:
+  missing_threshold: 0.5
+  correlation_threshold: 0.95
+  drift_threshold: 0.3
+  generate_report: true
+
+# Data Transformation
+data_transformation:
+  numerical_features: []  # Auto-detected if empty
+  categorical_features: []  # Auto-detected if empty
+  scaling_method: "standard"  # standard, minmax, robust
+  encoding_method: "onehot"  # onehot, label, target
+  handle_imbalance: true
+  sampling_strategy: "auto"
+
+# Model Training
+model:
+  algorithm: "random_forest"  # logistic_regression, random_forest, gradient_boosting
+  n_estimators: 200
+  max_depth: 10
+  min_samples_split: 2
+  min_samples_leaf: 1
+  learning_rate: 0.1
+  subsample: 0.8
+  random_state: 42
+  cv_folds: 5
+  scoring: "f1_weighted"
+
+# Model Evaluation
+evaluation:
+  metrics:
+    - accuracy
+    - precision
+    - recall
+    - f1_score
+    - roc_auc
+  threshold_optimization: true
+  business_metric: "f1_score"
+
+# Deployment Criteria
+deploy:
+  min_f1_score: 0.75
+  min_precision: 0.70
+  min_recall: 0.70
+  min_roc_auc: 0.80
+  require_all: true  # All criteria must pass
+
+# Drift Detection
+drift:
+  reference_data_path: "artifacts/reference_data.parquet"
+  current_data_path: "artifacts/current_data.parquet"
+  drift_threshold: 0.3  # Share of features that can drift before alert
+  min_samples: 100
+  check_frequency: "daily"  # daily, weekly, per_deployment
+
+# Monitoring
+monitoring:
+  prometheus_port: 9090
+  grafana_port: 3000
+  log_level: "INFO"
+  metrics_retention_days: 30
+
+# API Server
+api:
+  host: "0.0.0.0"
+  port: 8000
+  workers: 4
+  timeout: 30
+  max_batch_size: 100
+
+# MLflow
+mlflow:
+  tracking_uri: "sqlite:///mlflow/mlflow.db"
+  experiment_name: "mlproject-training"
+  registry_uri: "sqlite:///mlflow/mlflow.db"
+  auto_log: true
+  registered_model_name: "mlproject-model"
