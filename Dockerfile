@@ -1,6 +1,6 @@
-﻿# Multi-stage Dockerfile for ML Project
+# Multi-stage Dockerfile for ML Project
 # Stage 1: Build dependencies
-FROM python:3.11-slim AS builder
+FROM python:3.15-slim AS builder
 
 # Install system dependencies
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -19,7 +19,7 @@ RUN pip install --no-cache-dir --upgrade pip && \
     pip install --no-cache-dir -r requirements.txt
 
 # Stage 2: Runtime
-FROM python:3.11-slim AS runtime
+FROM python:3.15-slim AS runtime
 
 # Install runtime dependencies
 RUN apt-get update && apt-get install -y --no-install-recommends \
