@@ -6,9 +6,24 @@ import pickle
 import logging
 from pathlib import Path
 from typing import Any, Dict, List, Union
-from box import ConfigBox
 
 from mlprojects.exception import CustomException
+
+try:
+    from box import ConfigBox
+except ImportError:  # pragma: no cover - fallback when python-box isn't installed
+
+    class ConfigBox(dict):
+        """Minimal ConfigBox fallback: dot-accessible dict."""
+
+        def __getattr__(self, key: str) -> Any:
+            try:
+                return self[key]
+            except KeyError:
+                raise AttributeError(f"'ConfigBox' object has no attribute '{key}'")
+
+        def __setattr__(self, key: str, value: Any) -> None:
+            self[key] = value
 
 
 def read_yaml(filepath: str) -> ConfigBox:
