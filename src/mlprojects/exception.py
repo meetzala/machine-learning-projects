@@ -1,13 +1,13 @@
-﻿import sys
+import sys
 import traceback
 import logging
 from typing import Optional
 
 
 class CustomException(Exception):
-    \"\"\"
+    """
     Custom exception class with detailed error information.
-    \"\"\"
+    """
 
     def __init__(self, error: Exception, sys_module: sys):
         self.error = error
@@ -18,7 +18,7 @@ class CustomException(Exception):
         super().__init__(self.error_message)
 
     def _generate_error_message(self) -> str:
-        \"\"\"Generate detailed error message with file, line, and context.\"\"\"
+        """Generate detailed error message with file, line, and context."""
         if self.sys_module is None:
             return str(self.error)
 
@@ -49,9 +49,9 @@ class CustomException(Exception):
 
 
 def handle_exception(exc_type, exc_value, exc_traceback):
-    \"\"\"
+    """
     Global exception handler for unhandled exceptions.
-    \"\"\"
+    """
     if issubclass(exc_type, KeyboardInterrupt):
         sys.__excepthook__(exc_type, exc_value, exc_traceback)
         return

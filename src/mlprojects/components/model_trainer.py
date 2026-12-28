@@ -163,13 +163,14 @@ class ModelTrainer:
 
             # Log best model as artifact in a final run
             with mlflow.start_run(run_name="best_model_selection", nested=False) as run:
-                mlflow.log_metrics({f"best_{k}": v for k, v in model_report["best_model"]})
+                mlflow.log_metrics({"best_f1_score": best_score})
                 mlflow.log_param("best_model_name", best_model_name)
                 mlflow.log_param("best_f1_score", best_score)
                 mlflow.sklearn.log_model(
                     best_model,
                     artifact_path="model",
-                    registered_model_name="mlproject-best-model"
+                    registered_model_name="mlproject-best-model",
+                    skops_trusted_types=["sklearn.tree._tree.Tree"],
                 )
                 logging.info(f"Best model ({best_model_name}) logged to MLflow with run_id: {run.info.run_id}")
 

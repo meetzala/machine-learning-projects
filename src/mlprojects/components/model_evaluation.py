@@ -14,6 +14,9 @@ from sklearn.metrics import (
     roc_auc_score, classification_report, confusion_matrix,
     precision_recall_curve, roc_curve, auc
 )
+import matplotlib
+
+matplotlib.use("Agg")  # headless backend: avoids tkinter/Tcl crashes in joblib worker processes
 import matplotlib.pyplot as plt
 import seaborn as sns
 
